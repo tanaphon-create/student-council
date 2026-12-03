@@ -1224,3 +1224,37 @@ html.lb-on, html.lb-on body { overflow: hidden; }
 .dues-daysum { color: var(--muted); }
 .dues-daysum b { color: var(--green-700); font-size: 18px; }
 @media (max-width: 720px) { #dueList .sheet-row > .btn { grid-column: 2; justify-self: start; } }
+
+/* ตารางเก็บเงินรายสัปดาห์ */
+.wk-wrap { max-height: 70vh; overflow: auto; }
+.wk-grid { border-collapse: separate; border-spacing: 0; font-size: 14px; min-width: 100%; }
+.wk-grid th, .wk-grid td { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; background: var(--card, #fff); }
+.wk-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--green-50); color: var(--green-800); font: 500 13px 'Prompt'; }
+.wk-grid thead tr:nth-child(2) th { top: 27px; }
+.wk-grid th.wk-month { border-left: 2px solid #fff; }
+.wk-grid .wk-sticky { position: sticky; left: 0; z-index: 1; text-align: left; }
+.wk-grid thead .wk-sticky { z-index: 3; }
+.wk-grid td.wk-i { color: var(--muted); width: 30px; text-align: right; }
+.wk-grid td.wk-n { left: 30px; min-width: 170px; max-width: 220px; white-space: normal; box-shadow: 2px 0 0 var(--line); }
+.wk-grid td.wk-n small { display: block; color: var(--muted); font-size: 12px; }
+.wk-grid th.wk-h[data-col] { cursor: pointer; }
+.wk-grid th.wk-h[data-col]:hover { background: var(--gold-50, #fff6dc); }
+.wk-grid th.future { color: var(--muted); }
+.wk-grid tr[hidden] { display: none; }
+.wk-owe { cursor: pointer; text-decoration: underline dotted; }
+.wk { width: 30px; height: 26px; border-radius: 6px; border: 1px solid #d5dcd7; background: #fff; cursor: pointer; padding: 0; display: inline-block; vertical-align: middle; position: relative; }
+.wk:disabled { cursor: default; }
+.wk.paid { background: #3fbf6a; border-color: #2f9f55; }
+.wk.paid::after, .wk.new-paid::after { content: '✓'; color: #fff; font-weight: 700; font-size: 14px; }
+.wk.exempt { background: repeating-linear-gradient(45deg, #e3e6e4, #e3e6e4 4px, #f3f5f4 4px, #f3f5f4 8px); border-color: #cfd5d1; }
+.wk.future { background: #f7f9f8; border-style: dashed; }
+.wk.new-paid { background: #8fdcaa; border: 2px solid var(--gold-500, #d4a017); }
+.wk.new-exempt { background: repeating-linear-gradient(45deg, #e3e6e4, #e3e6e4 4px, #fff 4px, #fff 8px); border: 2px solid var(--gold-500, #d4a017); }
+.wk.clear { background: #fdecea; border: 2px solid var(--red); }
+.wk.clear::after { content: '✕'; color: var(--red); font-size: 12px; }
+i.wk { width: 18px; height: 16px; cursor: default; margin-right: 6px; }
+.wk-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 0 0 10px; align-items: center; }
+.wk-save { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px; margin: 10px -4px 0; background: var(--gold-50, #fff6dc); border-radius: 12px; box-shadow: 0 -2px 10px rgba(0,0,0,.08); z-index: 4; }
+.wk-remove { margin: 6px 0 10px; }
+.wk-remove summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.wk-remove .row2 { margin-top: 8px; align-items: center; }

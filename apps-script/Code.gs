@@ -98,9 +98,11 @@ const KRATHONG_BASES = ['leaf', 'bread', 'lotus', 'coconut'];
 const KRATHONG_LIMIT = 5; // ต่อเครื่องต่อชั่วโมง
 // ครูที่ปรึกษา: แยกจากรายชื่อนักเรียน (ไม่เข้าระบบเช็คชื่อ) แสดงบนสุดของทำเนียบ
 // เก็บเงินสมาชิก: Dues = รอบเก็บเงิน, DuesPayments = ทุกการรับเงินในตารางเดียว มีคอลัมน์วันที่ (อ่านในชีตได้เลย)
-const DUES_HEADERS = ['id', 'title', 'date', 'amount', 'detail', 'memberIds', 'status', 'createdByName', 'createdAt', 'updatedAt'];
+// mode: once = เก็บครั้งเดียว, weekly = เก็บรายสัปดาห์ (weeks = วันแรกของแต่ละสัปดาห์ คั่นด้วยจุลภาค)
+const DUES_HEADERS = ['id', 'title', 'date', 'amount', 'detail', 'memberIds', 'status', 'createdByName', 'createdAt', 'updatedAt', 'mode', 'weeks'];
 const DUES_PAY_HEADERS = ['id', 'date', 'dueId', 'dueTitle', 'memberId', 'studentId', 'memberName', 'classroom', 'amount', 'note',
-  'recordedByName', 'recordedAt', 'status', 'voidReason', 'voidByName', 'voidAt'];
+  'recordedByName', 'recordedAt', 'status', 'voidReason', 'voidByName', 'voidAt', 'period'];
+// status: active = รับเงินแล้ว, exempt = ยกเว้นสัปดาห์นั้น (เช่น ลาออก), void = ยกเลิก
 
 const ADVISOR_HEADERS = ['id', 'name', 'position', 'sort', 'active', 'updatedByName', 'updatedAt'];
 
@@ -201,7 +203,7 @@ function doPost(e) {
       saveNews: saveNews_, deleteNews: deleteNews_,
       floatKrathong: floatKrathong_, hideKrathong: hideKrathong_, adminKrathongs: adminKrathongs_, deleteKrathong: deleteKrathong_,
       setKrathongOpen: setKrathongOpen_,
-      saveDue: saveDue_, setDueStatus: setDueStatus_, deleteDue: deleteDue_, recordDues: recordDues_, voidDuesPayment: voidDuesPayment_,
+      saveDue: saveDue_, setDueStatus: setDueStatus_, addDueWeek: addDueWeek_, removeDueWeek: removeDueWeek_, saveDueGrid: saveDueGrid_, deleteDue: deleteDue_, recordDues: recordDues_, voidDuesPayment: voidDuesPayment_,
       uploadCert: uploadCert_, updateCert: updateCert_, deleteCert: deleteCert_,
     };
     const fn = handlers[body.action];
@@ -1543,6 +1545,8 @@ function duesSheet_(name, headers) {
     s.getRange('A:Z').setNumberFormat('@');
     s.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     s.setFrozenRows(1);
+  } else if (s.getLastColumn() < headers.length) {
+    s.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold'); // เพิ่มคอลัมน์ใหม่ต่อท้าย
   }
   return s;
 }
@@ -1558,11 +1562,12 @@ function listDues_() {
   const dues = readRows_(SHEET_DUES, DUES_HEADERS).filter(d => str_(d.status) !== 'deleted').map(d => ({
     id: str_(d.id), title: str_(d.title), date: str_(d.date), amount: Number(d.amount) || 0, detail: str_(d.detail),
     memberIds: str_(d.memberIds).split(',').filter(Boolean), status: str_(d.status) || 'open', createdByName: str_(d.createdByName),
+    mode: str_(d.mode) === 'weekly' ? 'weekly' : 'once', weeks: str_(d.weeks).split(',').filter(Boolean),
   }));
   const payments = readRows_(SHEET_DUES_PAY, DUES_PAY_HEADERS).map(p => ({
     id: str_(p.id), date: str_(p.date), dueId: str_(p.dueId), memberId: str_(p.memberId), memberName: str_(p.memberName),
     amount: Number(p.amount) || 0, note: str_(p.note), recordedByName: str_(p.recordedByName), recordedAt: str_(p.recordedAt),
-    status: str_(p.status) || 'active', voidReason: str_(p.voidReason), voidByName: str_(p.voidByName),
+    status: str_(p.status) || 'active', voidReason: str_(p.voidReason), voidByName: str_(p.voidByName), period: str_(p.period),
   }));
   return { members, dues, payments };
 }
@@ -1583,6 +1588,7 @@ function saveDue_(b) {
   if (!(amount >= 0) || amount > 100000) throw new Error('จำนวนเงินต่อคนไม่ถูกต้อง');
   const ids = (Array.isArray(b.memberIds) ? b.memberIds : []).map(String).filter(x => /^[\w-]{1,64}$/.test(x));
   if (!ids.length) throw new Error('กรุณาเลือกสมาชิกอย่างน้อย 1 คน');
+  const mode = b.mode === 'weekly' ? 'weekly' : 'once';
   const now = new Date().toISOString();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -1592,12 +1598,13 @@ function saveDue_(b) {
       const cur = sheet.getRange(row, 1, 1, DUES_HEADERS.length).getValues()[0];
       const v = Object.fromEntries(DUES_HEADERS.map((h, i) => [h, cur[i]]));
       Object.assign(v, { title, date: b.date, amount, detail: clean_(b.detail, 1000), memberIds: ids.join(','), updatedAt: now });
+      if (!v.mode) v.mode = mode;
       sheet.getRange(row, 1, 1, DUES_HEADERS.length).setValues([DUES_HEADERS.map(h => v[h])]);
       return { id: String(b.id) };
     }
     const id = Utilities.getUuid();
     const v = { id, title, date: b.date, amount, detail: clean_(b.detail, 1000), memberIds: ids.join(','), status: 'open',
-      createdByName: user.name, createdAt: now, updatedAt: now };
+      createdByName: user.name, createdAt: now, updatedAt: now, mode, weeks: mode === 'weekly' ? weekStart_(b.date) : '' };
     sheet.appendRow(DUES_HEADERS.map(h => v[h]));
     return { id };
   } finally {
@@ -1672,6 +1679,125 @@ function voidDuesPayment_(b) {
     if (s.getRange(row, col).getValue() === 'void') throw new Error('รายการนี้ถูกยกเลิกแล้ว');
     s.getRange(row, col, 1, 4).setValues([['void', reason, user.name, new Date().toISOString()]]);
     return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- เก็บเงินรายสัปดาห์ (ตารางชื่อ × สัปดาห์) ---------- */
+// วันจันทร์ของสัปดาห์ที่มีวันนั้น
+function weekStart_(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+function weeklyDue_(id) {
+  const d = findDue_(id);
+  if (str_(d.mode) !== 'weekly') throw new Error('รายการนี้ไม่ใช่การเก็บรายสัปดาห์');
+  return d;
+}
+
+// เพิ่มสัปดาห์ใหม่ในตาราง — สมาชิกที่พ้นสภาพแล้วถูกยกเว้นให้อัตโนมัติ
+function addDueWeek_(b) {
+  const user = requireSession_(b.token, 'finance');
+  duesSheet_(SHEET_DUES, DUES_HEADERS);
+  const sheetPay = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.week || ''))) throw new Error('วันที่ไม่ถูกต้อง');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = weeklyDue_(b.id);
+    const weeks = str_(d.weeks).split(',').filter(Boolean);
+    const week = String(b.week);
+    if (weeks.indexOf(week) >= 0) throw new Error('มีสัปดาห์นี้ในตารางแล้ว');
+    weeks.push(week);
+    weeks.sort();
+    const row = findRow_(SHEET_DUES, b.id);
+    sheet_(SHEET_DUES).getRange(row, DUES_HEADERS.indexOf('weeks') + 1).setValue(weeks.join(','));
+    const inactive = {};
+    readRows_(SHEET_MEMBERS, MEMBER_HEADERS).forEach(m => { if (str_(m.active) === 'false') inactive[str_(m.id)] = m; });
+    const now = new Date().toISOString();
+    const rows = str_(d.memberIds).split(',').filter(id => inactive[id]).map(id => duesRow_(d, inactive[id], id, {
+      date: week, amount: 0, note: 'พ้นสภาพ', status: 'exempt', period: week, recordedByName: user.name, recordedAt: now }));
+    if (rows.length) sheetPay.getRange(sheetPay.getLastRow() + 1, 1, rows.length, DUES_PAY_HEADERS.length).setValues(rows);
+    return { weeks };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function removeDueWeek_(b) {
+  requireSession_(b.token, 'finance');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = weeklyDue_(b.id);
+    const used = readRows_(SHEET_DUES_PAY, DUES_PAY_HEADERS).some(p => str_(p.dueId) === str_(d.id) && str_(p.period) === String(b.week) && str_(p.status) === 'active');
+    if (used) throw new Error('สัปดาห์นี้มีคนจ่ายเงินแล้ว — เอาช่องที่จ่ายออกก่อนจึงลบสัปดาห์ได้');
+    const weeks = str_(d.weeks).split(',').filter(w => w && w !== String(b.week));
+    sheet_(SHEET_DUES).getRange(findRow_(SHEET_DUES, b.id), DUES_HEADERS.indexOf('weeks') + 1).setValue(weeks.join(','));
+    return { weeks };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function duesRow_(d, m, memberId, o) {
+  const v = Object.assign({ id: Utilities.getUuid(), dueId: str_(d.id), dueTitle: str_(d.title), memberId: String(memberId),
+    studentId: str_(m && m.studentId), memberName: str_(m && m.name), classroom: str_(m && m.classroom), note: '',
+    voidReason: '', voidByName: '', voidAt: '' }, o);
+  return DUES_PAY_HEADERS.map(h => v[h]);
+}
+
+// บันทึกการแก้ไขตารางรายสัปดาห์ทีเดียว: paid = [{memberId, period}] รับเงินคนละ amount,
+// exempt = [{memberId, period, note}] ยกเว้น, clear = [paymentId] เอาช่องนั้นออก (บันทึกเป็นยกเลิก)
+function saveDueGrid_(b) {
+  const user = requireSession_(b.token, 'finance');
+  const sheet = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) throw new Error('วันที่รับเงินไม่ถูกต้อง');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = weeklyDue_(b.dueId);
+    if (str_(d.status) === 'closed') throw new Error('รายการนี้ปิดแล้ว — กด “เปิดรอบอีกครั้ง” ก่อนแก้ไข');
+    const amount = money_(d.amount);
+    const weeks = str_(d.weeks).split(',');
+    const allowed = str_(d.memberIds).split(',');
+    const members = {};
+    readRows_(SHEET_MEMBERS, MEMBER_HEADERS).forEach(m => (members[str_(m.id)] = m));
+    const existing = readRows_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
+    const taken = {};
+    existing.forEach(p => { if (str_(p.dueId) === str_(d.id) && str_(p.status) !== 'void' && str_(p.period)) taken[str_(p.memberId) + '|' + str_(p.period)] = true; });
+    // เอาช่องออกก่อน เพื่อให้เปลี่ยนจาก "ยกเว้น" เป็น "จ่ายแล้ว" ได้ในครั้งเดียว
+    const clear = (Array.isArray(b.clear) ? b.clear : []).map(String);
+    const now = new Date().toISOString();
+    if (clear.length) {
+      const col = DUES_PAY_HEADERS.indexOf('status') + 1;
+      const ids = sheet.getRange(2, 1, Math.max(sheet.getLastRow() - 1, 1), 1).getValues().map(r => String(r[0]));
+      existing.forEach((p, i) => {
+        if (clear.indexOf(str_(p.id)) < 0 || str_(p.dueId) !== str_(d.id) || str_(p.status) === 'void') return;
+        const rowNum = ids.indexOf(str_(p.id)) + 2;
+        sheet.getRange(rowNum, col, 1, 4).setValues([['void', 'แก้ไขในตาราง', user.name, now]]);
+        delete taken[str_(p.memberId) + '|' + str_(p.period)];
+      });
+    }
+    const rows = [];
+    const ok = (c) => allowed.indexOf(String(c.memberId)) >= 0 && weeks.indexOf(String(c.period)) >= 0 && !taken[c.memberId + '|' + c.period];
+    (Array.isArray(b.paid) ? b.paid : []).filter(ok).forEach(c => {
+      taken[c.memberId + '|' + c.period] = true;
+      rows.push(duesRow_(d, members[String(c.memberId)], c.memberId, { date: b.date, amount, status: 'active', period: String(c.period), recordedByName: user.name, recordedAt: now }));
+    });
+    (Array.isArray(b.exempt) ? b.exempt : []).filter(ok).forEach(c => {
+      taken[c.memberId + '|' + c.period] = true;
+      rows.push(duesRow_(d, members[String(c.memberId)], c.memberId, { date: String(c.period), amount: 0, note: clean_(c.note, 100) || 'ยกเว้น', status: 'exempt', period: String(c.period), recordedByName: user.name, recordedAt: now }));
+    });
+    if (rows.length) {
+      const start = sheet.getLastRow() + 1;
+      sheet.getRange(start, 1, rows.length, DUES_PAY_HEADERS.length).setValues(rows);
+      sheet.getRange(start, DUES_PAY_HEADERS.indexOf('amount') + 1, rows.length, 1).setNumberFormat('#,##0.00');
+    }
+    return { saved: rows.length, cleared: clear.length };
   } finally {
     lock.releaseLock();
   }
