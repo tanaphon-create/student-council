@@ -575,13 +575,14 @@
   /* ================= router ================= */
   function route() {
     let [r, param] = (location.hash || '#home').slice(1).split('/');
-    if (!['home', 'calendar', 'finance', 'members', 'duty', 'vote', 'feedback', 'committee', 'gallery', 'certs', 'news', 'krathong'].includes(r)) r = 'home';
+    if (!['home', 'calendar', 'finance', 'members', 'duty', 'dues', 'vote', 'feedback', 'committee', 'gallery', 'certs', 'news', 'krathong'].includes(r)) r = 'home';
     if (r === 'members' && !isAdmin()) r = 'finance';
     const page = r === 'calendar' ? 'home' : r; // ปฏิทินอยู่ในหน้าแรก
     $$('.page').forEach(p => (p.hidden = p.id !== 'page-' + page));
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.route === r));
     if (r === 'members') loadUsers();
     if (r === 'duty') document.dispatchEvent(new CustomEvent('sc:duty', { detail: param || '' }));
+    if (r === 'dues') document.dispatchEvent(new CustomEvent('sc:dues', { detail: param || '' }));
     if (r === 'vote') document.dispatchEvent(new CustomEvent('sc:vote', { detail: param || '' }));
     if (r === 'feedback') document.dispatchEvent(new CustomEvent('sc:feedback', { detail: param || '' }));
     if (r === 'committee') document.dispatchEvent(new CustomEvent('sc:committee', { detail: param || '' }));

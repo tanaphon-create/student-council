@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
   <!-- INTRO: แสดงครั้งแรกที่เปิดเว็บ และเมื่อกดหน้าแรก -->
@@ -70,6 +70,7 @@
         <a href="#calendar" data-route="calendar">ปฏิทินงาน</a>
         <a href="#finance" data-route="finance">บัญชีสภา</a>
         <a href="#duty" data-route="duty">เช็คชื่อปฏิบัติงาน</a>
+        <a href="#dues" data-route="dues">เก็บเงินสมาชิก</a>
         <a href="#vote" data-route="vote">โหวต</a>
         <a href="#feedback" data-route="feedback">ความคิดเห็น</a>
         <a href="#committee" data-route="committee">ทำเนียบ</a>
@@ -339,6 +340,17 @@
     </section>
 
     <!-- ประกาศ -->
+    <!-- เก็บเงินสมาชิก -->
+    <section class="page" id="page-dues" hidden>
+      <div class="page-head">
+        <div class="wrap page-head-in">
+          <div><p class="eyebrow">โปร่งใส ตรวจสอบได้</p><h1>เก็บเงินสมาชิกสภา</h1></div>
+          <div class="head-actions"><button class="btn btn-gold" id="btnNewDue" hidden>+ สร้างรายการเก็บเงิน</button></div>
+        </div>
+      </div>
+      <div class="wrap" id="duesView"></div>
+    </section>
+
     <section class="page" id="page-news" hidden>
       <div class="page-head">
         <div class="wrap page-head-in">
@@ -391,8 +403,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js?v=2"></script>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
   <script src="duty.js?v=7"></script>
+  <script src="dues.js?v=1"></script>
   <script src="calendar.js?v=4"></script>
   <script src="vote.js?v=2"></script>
   <script src="feedback.js?v=1"></script>

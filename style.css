@@ -1204,3 +1204,23 @@ html.lb-on, html.lb-on body { overflow: hidden; }
 .tot-duties a small { color: var(--muted); }
 .tot-pills { display: flex; flex-wrap: wrap; gap: 4px; }
 .back-link + .stats { margin-top: 12px; }
+
+/* เก็บเงินสมาชิก */
+.dues-seg { display: inline-flex; background: #eef1ee; border-radius: 999px; padding: 3px; }
+.dues-seg button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font: 500 14px 'Prompt'; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.dues-seg button.on { background: #fff; color: var(--green-800); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+#page-dues .toolbar select, .dues-tools input[type=date] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; width: auto; }
+.dues-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dues-tools label { display: flex; align-items: center; gap: 8px; }
+#dueList .pay-pick { width: 20px; height: 20px; justify-self: end; accent-color: var(--green-700); }
+#dueList .sheet-row[hidden] { display: none; }
+.pill.pay-full { background: var(--green-50); color: var(--green-700); }
+.pill.pay-part { background: #fff4dc; color: #8a5a00; }
+.pill.pay-none { background: #fdecea; color: var(--red); }
+.dues-h { font-size: 20px; color: var(--green-800); margin: 26px 0 12px; }
+.dues-day { margin-bottom: 14px; }
+.dues-day .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; }
+.dues-day h2 { font-size: 18px; margin: 0; }
+.dues-daysum { color: var(--muted); }
+.dues-daysum b { color: var(--green-700); font-size: 18px; }
+@media (max-width: 720px) { #dueList .sheet-row > .btn { grid-column: 2; justify-self: start; } }
