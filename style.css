@@ -1258,3 +1258,7 @@ i.wk { width: 18px; height: 16px; cursor: default; margin-right: 6px; }
 .wk-remove { margin: 6px 0 10px; }
 .wk-remove summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .wk-remove .row2 { margin-top: 8px; align-items: center; }
+
+/* สมาชิกพ้นสภาพ: ท้ายตาราง ชื่อสีแดง */
+.m-gone td.wk-n b, .m-gone td.wk-n small, #dueList .m-gone .who b, #dueList .m-gone .who small, #pplBody .m-gone .tot-name { color: var(--red); }
+.wk-grid tr.m-gone:first-of-type td, .wk-grid tr:not(.m-gone) + tr.m-gone td { border-top: 2px solid #f1c4c0; }

@@ -61,7 +61,7 @@
       const db = {
         users: [
           { username: 'admin', name: 'ผู้ดูแลระบบ', position: 'ครูที่ปรึกษาสภา', role: 'admin', perms: [], password: 'admin1234', active: true },
-          { username: 'treasurer', name: 'นางสาวตัวอย่าง ใจดี', position: 'เหรัญญิก', role: 'member', perms: ['finance'], password: 'demo1234', active: true },
+          { username: 'treasurer', name: 'นางสาวตัวอย่าง ใจดี', position: 'เหรัญญิก', role: 'member', perms: ['finance', 'dues'], password: 'demo1234', active: true },
           { username: 'president', name: 'นายภูมิพัฒน์ ศรีสุข', position: 'ประธานนักเรียน', role: 'member', perms: ['calendar', 'attendance', 'feedback', 'gallery', 'certs', 'news'], password: 'demo1234', active: true },
           { username: 'leader', name: 'นายหัวหน้า ตัวอย่าง', position: 'หัวหน้าฝ่ายปฏิบัติงาน', role: 'member', perms: ['attendance'], password: 'demo1234', active: true },
         ],
@@ -174,7 +174,7 @@
 
   /* ================= สิทธิ์ ================= */
   // finance = บันทึกบัญชี, attendance = หัวหน้าเช็คชื่อ, calendar = บันทึกปฏิทินงาน, admin ได้ทุกสิทธิ์
-  const PERM_LABELS = { finance: 'บันทึกบัญชี', attendance: 'หัวหน้าเช็คชื่อ', calendar: 'บันทึกปฏิทินงาน', feedback: 'ตอบรับความคิดเห็น', gallery: 'คลังภาพ', certs: 'คลังเกียรติบัตร', news: 'ประกาศข่าว' };
+  const PERM_LABELS = { finance: 'บันทึกบัญชี', dues: 'เก็บเงินสมาชิก', attendance: 'หัวหน้าเช็คชื่อ', calendar: 'บันทึกปฏิทินงาน', feedback: 'ตอบรับความคิดเห็น', gallery: 'คลังภาพ', certs: 'คลังเกียรติบัตร', news: 'ประกาศข่าว' };
   function permsOf(u) {
     if (u.role === 'admin') return Object.keys(PERM_LABELS);
     return Array.isArray(u.perms) ? u.perms.filter(p => p !== 'none') : ['finance'];
@@ -536,6 +536,7 @@
     return `<div class="field"><label>สิทธิ์</label>
       <div class="perm-list">
         <label class="chk"><input type="checkbox" name="pf" value="finance" ${has('finance')}> บันทึกบัญชีสภา</label>
+        <label class="chk"><input type="checkbox" name="pf" value="dues" ${has('dues')}> เก็บเงินสมาชิก (รับเงิน ยกเว้น เพิ่มสัปดาห์ สร้าง/แก้ไขรายการเก็บเงิน)</label>
         <label class="chk"><input type="checkbox" name="pf" value="attendance" ${has('attendance')}> หัวหน้าเช็คชื่อปฏิบัติงาน</label>
         <label class="chk"><input type="checkbox" name="pf" value="calendar" ${has('calendar')}> บันทึกปฏิทินงาน (ประธานนักเรียน / ครู)</label>
         <label class="chk"><input type="checkbox" name="pf" value="feedback" ${has('feedback')}> ตอบรับความคิดเห็น (อ่านและตอบเรื่องที่นักเรียนส่งมา)</label>

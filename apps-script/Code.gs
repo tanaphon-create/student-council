@@ -44,7 +44,7 @@ const SHEET_DUES_PAY = 'DuesPayments';
 
 const TX_HEADERS = ['id', 'no', 'date', 'type', 'amount', 'source', 'detail',
   'recorderUsername', 'recorderName', 'createdAt', 'status', 'voidReason', 'voidByName', 'voidAt'];
-// perms: สิทธิ์คั่นด้วยจุลภาค finance = บันทึกบัญชี, attendance = หัวหน้าเช็คชื่อ,
+// perms: สิทธิ์คั่นด้วยจุลภาค finance = บันทึกบัญชี, dues = เก็บเงินสมาชิก, attendance = หัวหน้าเช็คชื่อ,
 // calendar = บันทึกปฏิทินงาน (ประธานนักเรียน/ครู), feedback = ตอบรับความคิดเห็น, gallery = คลังภาพ,
 // certs = คลังเกียรติบัตร, news = ประกาศข่าว — admin ได้ทุกสิทธิ์
 const USER_HEADERS = ['username', 'name', 'position', 'role', 'salt', 'hash', 'active', 'createdAt', 'perms'];
@@ -385,7 +385,7 @@ function requireSession_(token, need) {
 
 // ผู้ใช้เก่าที่ยังไม่มีคอลัมน์ perms และเป็น member ถือว่าบันทึกบัญชีได้ตามเดิม
 function permsOf_(u) {
-  if (u.role === 'admin') return ['finance', 'attendance', 'calendar', 'feedback', 'gallery', 'certs', 'news'];
+  if (u.role === 'admin') return ['finance', 'dues', 'attendance', 'calendar', 'feedback', 'gallery', 'certs', 'news'];
   const p = String(u.perms || '').trim();
   return p ? p.split(',').filter(x => x) : ['finance'];
 }
@@ -396,7 +396,7 @@ function hasPerm_(u, need) {
 }
 
 function cleanPerms_(perms) {
-  const list = (Array.isArray(perms) ? perms : []).filter(p => ['finance', 'attendance', 'calendar', 'feedback', 'gallery', 'certs', 'news'].indexOf(p) >= 0);
+  const list = (Array.isArray(perms) ? perms : []).filter(p => ['finance', 'dues', 'attendance', 'calendar', 'feedback', 'gallery', 'certs', 'news'].indexOf(p) >= 0);
   return list.length ? list.join(',') : 'none';
 }
 
@@ -1579,7 +1579,7 @@ function findDue_(id) {
 }
 
 function saveDue_(b) {
-  const user = requireSession_(b.token, 'finance');
+  const user = requireSession_(b.token, 'dues');
   const sheet = duesSheet_(SHEET_DUES, DUES_HEADERS);
   const title = clean_(b.title, 150);
   if (!title) throw new Error('กรุณาระบุชื่อรายการเก็บเงิน');
@@ -1613,7 +1613,7 @@ function saveDue_(b) {
 }
 
 function setDueStatus_(b) {
-  requireSession_(b.token, 'finance');
+  requireSession_(b.token, 'dues');
   duesSheet_(SHEET_DUES, DUES_HEADERS);
   findDue_(b.id);
   const row = findRow_(SHEET_DUES, b.id);
@@ -1622,7 +1622,7 @@ function setDueStatus_(b) {
 }
 
 function deleteDue_(b) {
-  requireSession_(b.token, 'finance');
+  requireSession_(b.token, 'dues');
   duesSheet_(SHEET_DUES, DUES_HEADERS);
   const paid = readRows_(SHEET_DUES_PAY, DUES_PAY_HEADERS).some(p => str_(p.dueId) === String(b.id) && str_(p.status) !== 'void');
   if (paid) throw new Error('รอบนี้มีการรับเงินแล้ว — ยกเลิกรายการรับเงินทั้งหมดก่อน หรือกด “ปิดรอบ” แทน');
@@ -1633,7 +1633,7 @@ function deleteDue_(b) {
 
 // บันทึกรับเงินหลายคนในครั้งเดียว: items = [{ memberId, amount, note }]
 function recordDues_(b) {
-  const user = requireSession_(b.token, 'finance');
+  const user = requireSession_(b.token, 'dues');
   const sheet = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
   const due = findDue_(b.dueId);
   if (str_(due.status) === 'closed') throw new Error('รอบนี้ปิดแล้ว — กด “เปิดรอบอีกครั้ง” ก่อนรับเงิน');
@@ -1666,7 +1666,7 @@ function recordDues_(b) {
 }
 
 function voidDuesPayment_(b) {
-  const user = requireSession_(b.token, 'finance');
+  const user = requireSession_(b.token, 'dues');
   const reason = clean_(b.reason, 300);
   if (!reason) throw new Error('กรุณาระบุเหตุผลการยกเลิก');
   duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
@@ -1700,7 +1700,7 @@ function weeklyDue_(id) {
 
 // เพิ่มสัปดาห์ใหม่ในตาราง — สมาชิกที่พ้นสภาพแล้วถูกยกเว้นให้อัตโนมัติ
 function addDueWeek_(b) {
-  const user = requireSession_(b.token, 'finance');
+  const user = requireSession_(b.token, 'dues');
   duesSheet_(SHEET_DUES, DUES_HEADERS);
   const sheetPay = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.week || ''))) throw new Error('วันที่ไม่ถูกต้อง');
@@ -1728,7 +1728,7 @@ function addDueWeek_(b) {
 }
 
 function removeDueWeek_(b) {
-  requireSession_(b.token, 'finance');
+  requireSession_(b.token, 'dues');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -1753,7 +1753,7 @@ function duesRow_(d, m, memberId, o) {
 // บันทึกการแก้ไขตารางรายสัปดาห์ทีเดียว: paid = [{memberId, period}] รับเงินคนละ amount,
 // exempt = [{memberId, period, note}] ยกเว้น, clear = [paymentId] เอาช่องนั้นออก (บันทึกเป็นยกเลิก)
 function saveDueGrid_(b) {
-  const user = requireSession_(b.token, 'finance');
+  const user = requireSession_(b.token, 'dues');
   const sheet = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) throw new Error('วันที่รับเงินไม่ถูกต้อง');
   const lock = LockService.getScriptLock();

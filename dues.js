@@ -15,6 +15,9 @@
   const exempts = () => du.pay.filter(p => p.status === 'exempt');
   const moneyRows = () => du.pay.filter(p => p.status !== 'exempt');
   const memberQ = (m) => [m.name, m.classroom, m.position].join(' ').toLowerCase();
+  // สมาชิกที่พ้นสภาพแล้ว (ลาออก/ย้าย) ไปอยู่ท้ายตาราง ชื่อสีแดง
+  const isGone = (m) => !m.active;
+  const rowSort = (a, b) => (isGone(a.m) - isGone(b.m)) || classSort(a.m, b.m);
   const classSort = (a, b) => String(a.classroom).localeCompare(String(b.classroom), 'th', { numeric: true }) || String(a.name).localeCompare(String(b.name), 'th');
 
   const amountLabel = (d) => d.mode === 'weekly' ? `สัปดาห์ละ ${baht(d.amount)}` : d.amount > 0 ? `คนละ ${baht(d.amount)}` : 'ตามสมัครใจ';
@@ -61,13 +64,13 @@
     try { await load(); if (view === du.view) render(); } catch (err) { if (!du.loaded) $('#duesView').innerHTML = `<p class="empty">โหลดข้อมูลไม่สำเร็จ: ${esc(err.message)}</p>`; else toast(err.message, true); }
   });
   document.addEventListener('sc:auth', () => {
-    $('#btnNewDue').hidden = !can('finance');
+    $('#btnNewDue').hidden = !can('dues');
     if (du.loaded && !$('#page-dues').hidden) render();
   });
   $('#btnNewDue').addEventListener('click', () => dueForm());
 
   function render() {
-    $('#btnNewDue').hidden = !can('finance');
+    $('#btnNewDue').hidden = !can('dues');
     const d = du.view && dueById(du.view);
     if (d) return renderDue(d);
     renderHome();
@@ -116,7 +119,7 @@
         <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
         <div class="dc-foot"><span>จ่ายแล้ว ${s.full}/${s.total} คน</span><b>${baht(s.collected)}${s.owe ? ` · ค้าง ${baht(s.owe)}` : ''}</b></div>
       </a>`;
-    }).join('')}</div>` : `<div class="card empty-state"><p class="empty">ยังไม่มีรายการเก็บเงิน</p>${can('finance') ? '<p class="hint" style="text-align:center">กด “+ สร้างรายการเก็บเงิน” เพื่อเริ่ม</p>' : ''}</div>`;
+    }).join('')}</div>` : `<div class="card empty-state"><p class="empty">ยังไม่มีรายการเก็บเงิน</p>${can('dues') ? '<p class="hint" style="text-align:center">กด “+ สร้างรายการเก็บเงิน” เพื่อเริ่ม</p>' : ''}</div>`;
   }
 
   // ประวัติการรับเงิน แยกตามวัน (วันล่าสุดก่อน)
@@ -139,7 +142,7 @@
         return `<div class="card dues-day">
           <div class="card-head"><h2>${longDate(day)}</h2><span class="dues-daysum">${rows.filter(p => p.status !== 'void').length} รายการ · รวม <b>${baht(sum)}</b></span></div>
           <div class="table-wrap"><table class="ledger plain">
-            <thead><tr><th>ชื่อ-สกุล</th><th>ชั้น</th>${inRound ? '' : '<th>รายการ</th>'}<th class="num">จำนวนเงิน</th><th>หมายเหตุ</th><th>ผู้รับเงิน</th>${can('finance') ? '<th></th>' : ''}</tr></thead>
+            <thead><tr><th>ชื่อ-สกุล</th><th>ชั้น</th>${inRound ? '' : '<th>รายการ</th>'}<th class="num">จำนวนเงิน</th><th>หมายเหตุ</th><th>ผู้รับเงิน</th>${can('dues') ? '<th></th>' : ''}</tr></thead>
             <tbody>${rows.map(p => {
               const m = memberById(p.memberId), d = dueById(p.dueId);
               const name = m.name !== '(ไม่พบรายชื่อ)' ? m.name : p.memberName || m.name;
@@ -149,7 +152,7 @@
                 <td class="num c-in">${money(p.amount)}</td>
                 <td>${esc(p.note)}${p.status === 'void' ? ` <span class="badge">ยกเลิก: ${esc(p.voidReason)}</span>` : ''}</td>
                 <td class="hint">${esc(p.recordedByName)}</td>
-                ${can('finance') ? `<td>${p.status === 'void' ? '' : `<button class="btn-link danger" data-void="${esc(p.id)}">ยกเลิก</button>`}</td>` : ''}
+                ${can('dues') ? `<td>${p.status === 'void' ? '' : `<button class="btn-link danger" data-void="${esc(p.id)}">ยกเลิก</button>`}</td>` : ''}
               </tr>`;
             }).join('')}</tbody>
           </table></div>
@@ -179,7 +182,7 @@
       const st = mine.map(d => stateOf(d, m.id));
       const extra = live().filter(p => p.memberId === m.id && !mine.some(d => d.id === p.dueId)).reduce((s, p) => s + p.amount, 0);
       return { m, n: mine.length, need: st.reduce((s, x) => s + x.expected, 0), paid: st.reduce((s, x) => s + x.paid, 0) + extra, owe: st.reduce((s, x) => s + x.owe, 0) };
-    }).sort((a, b) => b.owe - a.owe || classSort(a.m, b.m));
+    }).sort((a, b) => (isGone(a.m) - isGone(b.m)) || b.owe - a.owe || classSort(a.m, b.m));
     $('#duesTab').innerHTML = `<div class="card">
       <div class="toolbar"><h2 class="card-title">ยอดเงินรายคน</h2><span class="spacer"></span>
         <input type="search" id="pplQ" placeholder="ค้นหาชื่อ / ชั้น" aria-label="ค้นหา">
@@ -187,7 +190,7 @@
       <p class="hint">เรียงจากคนที่ค้างมากที่สุด · กดที่ชื่อเพื่อดูแต่ละรายการ</p>
       <div class="table-wrap"><table class="ledger plain">
         <thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>ชั้น</th><th class="num">รายการ</th><th class="num">ต้องจ่าย</th><th class="num">จ่ายแล้ว</th><th class="num">ค้าง</th></tr></thead>
-        <tbody id="pplBody">${rows.map((r, i) => `<tr data-q="${esc(memberQ(r.m))}">
+        <tbody id="pplBody">${rows.map((r, i) => `<tr data-q="${esc(memberQ(r.m))}" class="${isGone(r.m) ? 'm-gone' : ''}">
           <td>${i + 1}</td><td><button class="btn-link tot-name" data-mid="${esc(r.m.id)}">${esc(r.m.name)}</button></td><td>${esc(r.m.classroom)}</td>
           <td class="num">${r.n}</td><td class="num">${money(r.need)}</td><td class="num c-in">${money(r.paid)}</td>
           <td class="num">${r.owe ? `<b class="c-out">${money(r.owe)}</b>` : '<span class="rate good">ครบ</span>'}</td></tr>`).join('')}</tbody>
@@ -218,8 +221,8 @@
   function renderDue(d) {
     if (d.mode === 'weekly') return renderWeekly(d);
     const s = dueSummary(d);
-    const editable = can('finance') && d.status !== 'closed';
-    const rows = d.memberIds.map(id => ({ m: memberById(id), st: stateOf(d, id) })).sort((a, b) => classSort(a.m, b.m));
+    const editable = can('dues') && d.status !== 'closed';
+    const rows = d.memberIds.map(id => ({ m: memberById(id), st: stateOf(d, id) })).sort(rowSort);
     $('#duesView').innerHTML = `
       <a href="#dues" class="back-link">← รายการเก็บเงินทั้งหมด</a>
       <div class="card duty-info">
@@ -228,7 +231,7 @@
             <div class="dc-top"><span class="badge ph">${d.status === 'closed' ? 'ปิดรอบแล้ว' : 'กำลังเก็บ'}</span><span class="badge mode">${d.amount > 0 ? `คนละ ${baht(d.amount)}` : 'ตามสมัครใจ'}</span></div>
             <h2>${esc(d.title)}</h2>
           </div>
-          ${can('finance') ? `<div class="head-actions">
+          ${can('dues') ? `<div class="head-actions">
             <button class="btn btn-ghost btn-sm" id="btnDueStatus">${d.status === 'closed' ? 'เปิดรอบอีกครั้ง' : 'ปิดรอบ'}</button>
             <button class="btn btn-ghost btn-sm" id="btnDueEdit">แก้ไข</button><button class="btn btn-ghost btn-sm danger" id="btnDueDel">ลบ</button></div>` : ''}
         </div>
@@ -257,11 +260,11 @@
           <label class="hint">วันที่รับเงิน <input type="date" id="payDate" value="${today()}" max="${today()}"></label>
           ${d.amount > 0 ? `<button class="btn-link" id="pickOwe">เลือกทุกคนที่ยังไม่ครบ</button><button class="btn-link" id="pickNone">ไม่เลือก</button>
           <span class="spacer"></span><button class="btn btn-in btn-sm" id="btnPayPicked" disabled>รับเงินคนที่เลือก</button>` : '<span class="hint">รายการตามสมัครใจ: กด “รับเงิน” ที่ชื่อแล้วใส่จำนวนเงิน</span>'}
-        </div>` : d.status === 'closed' && can('finance') ? '<p class="hint">รอบนี้ปิดแล้ว — กด “เปิดรอบอีกครั้ง” ถ้าต้องรับเงินเพิ่ม</p>' : ''}
+        </div>` : d.status === 'closed' && can('dues') ? '<p class="hint">รอบนี้ปิดแล้ว — กด “เปิดรอบอีกครั้ง” ถ้าต้องรับเงินเพิ่ม</p>' : ''}
         <ol class="sheet" id="dueList">${rows.map((r, i) => `
-          <li class="sheet-row" data-st="${r.st.key}" data-q="${esc(memberQ(r.m))}">
+          <li class="sheet-row ${isGone(r.m) ? 'm-gone' : ''}" data-st="${r.st.key}" data-q="${esc(memberQ(r.m))}">
             ${editable && d.amount > 0 ? `<input type="checkbox" class="pay-pick" value="${esc(r.m.id)}" ${r.st.owe ? '' : 'disabled'} aria-label="เลือก ${esc(r.m.name)}">` : `<span class="idx">${i + 1}</span>`}
-            <div class="who"><b>${esc(r.m.name)}</b><small>${esc([r.m.classroom, r.m.position].filter(Boolean).join(' · '))}</small></div>
+            <div class="who"><b>${esc(r.m.name)}</b><small>${esc([r.m.classroom, r.m.position, isGone(r.m) ? 'พ้นสภาพ' : ''].filter(Boolean).join(' · '))}</small></div>
             <div class="st-view"><span class="pill pay-${r.st.key}">${r.st.label}</span>${r.st.paid && (r.st.key !== 'full' || d.amount <= 0) ? ` <small class="hint">จ่ายแล้ว ${baht(r.st.paid)}</small>` : ''}</div>
             ${editable && (r.st.owe || d.amount <= 0) ? `<button class="btn btn-ghost btn-sm" data-pay="${esc(r.m.id)}">รับเงิน</button>` : '<span></span>'}
           </li>`).join('')}</ol>
@@ -279,7 +282,7 @@
     $('#dueCsv').onclick = () => downloadCsv(`เก็บเงิน-${d.title}-${today()}.csv`, [['ลำดับ', 'ชื่อ-สกุล', 'ชั้น', 'ตำแหน่ง', 'ต้องจ่าย', 'จ่ายแล้ว', 'ค้าง', 'สถานะ', 'วันที่จ่าย'],
       ...rows.map((r, i) => [i + 1, r.m.name, r.m.classroom, r.m.position, d.amount, r.st.paid, r.st.owe, r.st.label,
         live().filter(p => p.dueId === d.id && p.memberId === r.m.id).map(p => p.date).join(' ')])]);
-    if (can('finance')) {
+    if (can('dues')) {
       $('#btnDueEdit').onclick = () => dueForm(d);
       $('#btnDueStatus').onclick = async (e) => {
         const closing = d.status !== 'closed';
@@ -343,8 +346,8 @@
   function renderWeekly(d) {
     if (!du.draft || du.draft._due !== d.id) du.draft = { _due: d.id };
     const s = dueSummary(d);
-    const editable = can('finance') && d.status !== 'closed';
-    const rows = d.memberIds.map(id => ({ m: memberById(id), st: stateOf(d, id) })).sort((a, b) => classSort(a.m, b.m));
+    const editable = can('dues') && d.status !== 'closed';
+    const rows = d.memberIds.map(id => ({ m: memberById(id), st: stateOf(d, id) })).sort(rowSort);
     const weeks = d.weeks;
     const months = [];
     weeks.forEach(w => { const mo = weekLabel(w).month; const last = months[months.length - 1]; if (last && last.mo === mo) last.n++; else months.push({ mo, n: 1 }); });
@@ -357,7 +360,7 @@
             <div class="dc-top"><span class="badge ph">${d.status === 'closed' ? 'ปิดรอบแล้ว' : 'กำลังเก็บ'}</span><span class="badge mode">${amountLabel(d)}</span></div>
             <h2>${esc(d.title)}</h2>
           </div>
-          ${can('finance') ? `<div class="head-actions">
+          ${can('dues') ? `<div class="head-actions">
             ${editable ? '<button class="btn btn-gold btn-sm" id="btnAddWeek">+ เพิ่มสัปดาห์</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="btnDueStatus">${d.status === 'closed' ? 'เปิดรอบอีกครั้ง' : 'ปิดรอบ'}</button>
             <button class="btn btn-ghost btn-sm" id="btnDueEdit">แก้ไข</button><button class="btn btn-ghost btn-sm danger" id="btnDueDel">ลบ</button></div>` : ''}
@@ -390,9 +393,9 @@
             <tr>${weeks.map(w => `<th class="wk-h ${w > today() ? 'future' : ''}" ${editable ? `data-col="${w}" role="button" tabindex="0"` : ''} title="${weekLabel(w).long} · จ่ายแล้ว ${paidIn(w)} คน">${weekLabel(w).short}</th>`).join('')}</tr>
           </thead>
           <tbody id="wkBody">${rows.map((r, i) => `
-            <tr data-q="${esc(memberQ(r.m))}" data-st="${r.st.key}" data-m="${esc(r.m.id)}">
+            <tr data-q="${esc(memberQ(r.m))}" data-st="${r.st.key}" data-m="${esc(r.m.id)}" class="${isGone(r.m) ? 'm-gone' : ''}">
               <td class="wk-sticky wk-i">${i + 1}</td>
-              <td class="wk-sticky wk-n"><b>${esc(r.m.name)}</b><small>${esc(r.m.classroom)}</small></td>
+              <td class="wk-sticky wk-n"><b>${esc(r.m.name)}</b><small>${esc(r.m.classroom)}${isGone(r.m) ? ' · พ้นสภาพ' : ''}</small></td>
               ${weeks.map(w => `<td><button type="button" class="wk ${cellState(d, r.m.id, w)}" data-w="${w}" ${editable ? '' : 'disabled'} aria-label="${esc(r.m.name)} ${weekLabel(w).long}"></button></td>`).join('')}
               <td class="num">${weeks.filter(w => { const x = cellRec(d, r.m.id, w); return x && x.status === 'active'; }).length}</td>
               <td class="num">${r.st.owe ? `<b class="c-out ${editable ? 'wk-owe' : ''}" ${editable ? 'role="button" tabindex="0"' : ''}>${money(r.st.owe)}</b>` : '<span class="rate good">ครบ</span>'}</td>
@@ -414,7 +417,7 @@
     $('#dueCsv').onclick = () => downloadCsv(`${d.title}-${today()}.csv`, [['ลำดับ', 'ชื่อ-สกุล', 'ชั้น', ...weeks.map(w => weekLabel(w).long), 'จ่าย(สัปดาห์)', 'จ่ายแล้ว(บาท)', 'ค้าง(บาท)'],
       ...rows.map((r, i) => [i + 1, r.m.name, r.m.classroom, ...weeks.map(w => { const x = cellRec(d, r.m.id, w); return x ? (x.status === 'active' ? '✓' : 'ยกเว้น') : ''; }),
         weeks.filter(w => { const x = cellRec(d, r.m.id, w); return x && x.status === 'active'; }).length, r.st.paid, r.st.owe])]);
-    if (can('finance')) {
+    if (can('dues')) {
       $('#btnDueEdit').onclick = () => dueForm(d);
       $('#btnDueStatus').onclick = async (e) => {
         const closing = d.status !== 'closed';
@@ -555,7 +558,7 @@
 
   /* ================= ฟอร์มสร้าง/แก้ไขรายการเก็บเงิน ================= */
   function dueForm(d) {
-    if (!can('finance')) return toast('ต้องเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์บันทึกบัญชี', true);
+    if (!can('dues')) return toast('ต้องเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์เก็บเงินสมาชิก', true);
     const active = du.members.filter(m => m.active || (d && d.memberIds.includes(m.id))).sort(classSort);
     if (!active.length) return toast('ยังไม่มีรายชื่อสมาชิก — เพิ่มได้ที่หน้าเช็คชื่อปฏิบัติงาน › รายชื่อสมาชิก', true);
     const v = d || { title: '', date: today(), amount: '', detail: '', mode: 'once', memberIds: active.filter(m => m.active).map(m => m.id) };
@@ -644,7 +647,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   ext.dues = (db) => { const x = demoDb(db); return clone({ members: ext.duty(db).members, dues: x.dues.filter(d => d.status !== 'deleted'), payments: x.pay }); };
   ext.saveDue = (db, b, sess) => {
-    const u = sess('finance'), x = demoDb(db);
+    const u = sess('dues'), x = demoDb(db);
     if (!String(b.title || '').trim()) throw new Error('กรุณาระบุชื่อรายการเก็บเงิน');
     if (!(Number(b.amount) >= 0)) throw new Error('จำนวนเงินต่อคนไม่ถูกต้อง');
     if (!(b.memberIds || []).length) throw new Error('กรุณาเลือกสมาชิกอย่างน้อย 1 คน');
@@ -654,14 +657,14 @@
     const t = new Date(b.date); t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
     x.dues.push({ id, ...v, status: 'open', createdByName: u.name, mode, weeks: mode === 'weekly' ? [iso(t)] : [] }); return { id };
   };
-  ext.setDueStatus = (db, b, sess) => { sess('finance'); demoDb(db).dues.find(d => d.id === b.id).status = b.status === 'closed' ? 'closed' : 'open'; return true; };
+  ext.setDueStatus = (db, b, sess) => { sess('dues'); demoDb(db).dues.find(d => d.id === b.id).status = b.status === 'closed' ? 'closed' : 'open'; return true; };
   ext.deleteDue = (db, b, sess) => {
-    sess('finance'); const x = demoDb(db);
+    sess('dues'); const x = demoDb(db);
     if (x.pay.some(p => p.dueId === b.id && p.status !== 'void')) throw new Error('รอบนี้มีการรับเงินแล้ว — ยกเลิกรายการรับเงินทั้งหมดก่อน หรือกด “ปิดรอบ” แทน');
     x.dues.find(d => d.id === b.id).status = 'deleted'; return true;
   };
   ext.recordDues = (db, b, sess) => {
-    const u = sess('finance'), x = demoDb(db), d = x.dues.find(t => t.id === b.dueId && t.status !== 'deleted');
+    const u = sess('dues'), x = demoDb(db), d = x.dues.find(t => t.id === b.dueId && t.status !== 'deleted');
     if (!d) throw new Error('ไม่พบรอบเก็บเงิน');
     if (d.status === 'closed') throw new Error('รอบนี้ปิดแล้ว — กด “เปิดรอบอีกครั้ง” ก่อนรับเงิน');
     const items = (b.items || []).filter(i => d.memberIds.includes(i.memberId));
@@ -671,17 +674,17 @@
     return { saved: items.length };
   };
   ext.addDueWeek = (db, b, sess) => {
-    sess('finance'); const d = demoDb(db).dues.find(t => t.id === b.id);
+    sess('dues'); const d = demoDb(db).dues.find(t => t.id === b.id);
     if (d.weeks.includes(b.week)) throw new Error('มีสัปดาห์นี้ในตารางแล้ว');
     d.weeks.push(b.week); d.weeks.sort(); return { weeks: d.weeks };
   };
   ext.removeDueWeek = (db, b, sess) => {
-    sess('finance'); const x = demoDb(db), d = x.dues.find(t => t.id === b.id);
+    sess('dues'); const x = demoDb(db), d = x.dues.find(t => t.id === b.id);
     if (x.pay.some(p => p.dueId === d.id && p.period === b.week && p.status === 'active')) throw new Error('สัปดาห์นี้มีคนจ่ายเงินแล้ว — เอาช่องที่จ่ายออกก่อนจึงลบสัปดาห์ได้');
     d.weeks = d.weeks.filter(w => w !== b.week); return { weeks: d.weeks };
   };
   ext.saveDueGrid = (db, b, sess) => {
-    const u = sess('finance'), x = demoDb(db), d = x.dues.find(t => t.id === b.dueId);
+    const u = sess('dues'), x = demoDb(db), d = x.dues.find(t => t.id === b.dueId);
     if (d.status === 'closed') throw new Error('รายการนี้ปิดแล้ว');
     const now = new Date().toISOString(), members = ext.duty(db).members;
     (b.clear || []).forEach(id => { const p = x.pay.find(t => t.id === id); if (p) Object.assign(p, { status: 'void', voidReason: 'แก้ไขในตาราง', voidByName: u.name }); });
@@ -692,7 +695,7 @@
     return true;
   };
   ext.voidDuesPayment = (db, b, sess) => {
-    const u = sess('finance'), p = demoDb(db).pay.find(t => t.id === b.id);
+    const u = sess('dues'), p = demoDb(db).pay.find(t => t.id === b.id);
     if (!p) throw new Error('ไม่พบรายการ');
     if (p.status === 'void') throw new Error('รายการนี้ถูกยกเลิกแล้ว');
     Object.assign(p, { status: 'void', voidReason: String(b.reason || '').trim(), voidByName: u.name }); return true;
