@@ -1816,9 +1816,13 @@ function importLegacyDues() {
   const payS = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
   if (readRows_(SHEET_DUES, DUES_HEADERS).some(d => str_(d.title) === TITLE && str_(d.status) !== 'deleted')) throw new Error('นำเข้าไปแล้ว');
   const norm = (s) => String(s || '').replace(/\s/g, '').replace(/เเ/g, 'แ').replace(/[ิ์]/g, '');
-  const members = readRows_(SHEET_MEMBERS, MEMBER_HEADERS).filter(m => str_(m.active) !== 'false');
+  const all = readRows_(SHEET_MEMBERS, MEMBER_HEADERS);
   const byName = {};
-  members.forEach(m => (byName[norm(m.name)] = m));
+  all.forEach(m => (byName[norm(m.name)] = m));
+  // สมาชิกที่พ้นสภาพแล้วรวมด้วยถ้ามีชื่อในชีตเดิม (เก็บประวัติที่จ่ายก่อนออก)
+  const inSheet = {};
+  SpreadsheetApp.openById(SRC).getSheetByName('เก็บเงินสภา').getRange(5, 2, 80, 1).getDisplayValues().forEach(r => (inSheet[norm(r[0])] = true));
+  const members = all.filter(m => str_(m.active) !== 'false' || inSheet[norm(m.name)]);
   const src = SpreadsheetApp.openById(SRC).getSheetByName('เก็บเงินสภา');
   const n = 80, range = src.getRange(5, 1, n, 17);
   const text = range.getDisplayValues(), bg = range.getBackgrounds();
@@ -1849,7 +1853,7 @@ function importLegacyDues() {
     });
   }
   // สมาชิกบนเว็บที่ไม่มีในชีตเดิม: ยกเว้นสัปดาห์ที่ผ่านมา (เหรัญญิกแก้ได้ในตาราง)
-  const extra = members.filter(m => !seen[str_(m.id)]);
+  const extra = members.filter(m => !seen[str_(m.id)] && str_(m.active) !== 'false');
   extra.forEach(m => weeks.forEach(w => {
     exemptCells++;
     rows.push(duesRow_(due, m, m.id, { date: w, amount: 0, note: 'ไม่มีในชีตเดิม', status: 'exempt', period: w, recordedByName: WHO, recordedAt: now }));
@@ -1863,4 +1867,24 @@ function importLegacyDues() {
   const msg = `นำเข้าแล้ว: จ่าย ${paidCells} ช่อง (${paidCells * AMOUNT} บาท), ยกเว้น ${exemptCells} ช่อง, ไม่พบชื่อบนเว็บ: ${missing.join(', ') || '-'}, มีบนเว็บแต่ไม่มีในชีต: ${extra.map(m => m.name).join(', ') || '-'}`;
   Logger.log(msg);
   return msg;
+}
+
+// ล้างข้อมูลที่ importLegacyDues นำเข้า (ใช้เมื่อต้องนำเข้าใหม่)
+function undoLegacyDues() {
+  const TITLE = 'เงินสภารายสัปดาห์ ปีการศึกษา 2569';
+  const duesS = sheet_(SHEET_DUES), payS = sheet_(SHEET_DUES_PAY);
+  const ids = [];
+  const dv = duesS.getDataRange().getValues();
+  for (let r = dv.length - 1; r >= 1; r--) if (String(dv[r][1]) === TITLE && String(dv[r][7]) === 'นำเข้าจากชีตเดิม') { ids.push(String(dv[r][0])); duesS.deleteRow(r + 1); }
+  const pv = payS.getDataRange().getValues();
+  const dueCol = DUES_PAY_HEADERS.indexOf('dueId');
+  let n = 0;
+  for (let r = pv.length - 1; r >= 1; r--) if (ids.indexOf(String(pv[r][dueCol])) >= 0) { n++; }
+  // แถวที่นำเข้าอยู่ติดกันท้ายชีต จึงลบเป็นช่วงเดียว
+  const keep = pv.filter((row, i) => i === 0 || ids.indexOf(String(row[dueCol])) < 0);
+  if (n) {
+    payS.getRange(1, 1, pv.length, pv[0].length).clearContent();
+    payS.getRange(1, 1, keep.length, pv[0].length).setValues(keep);
+  }
+  Logger.log('ลบรายการ ' + ids.length + ' รายการ และแถวรับเงิน ' + n + ' แถว');
 }
