@@ -1802,3 +1802,65 @@ function saveDueGrid_(b) {
     lock.releaseLock();
   }
 }
+
+/* ---------- นำเข้าประวัติจากชีตเดิม "เช็คเก็บเงิน" (รันครั้งเดียวจากตัวแก้ไข) ----------
+ * ช่องมีสี = จ่ายแล้ว, ไม่มีสี = ยังไม่จ่าย, ช่องที่เขียนว่า ลาออก/ออก/ย้ายรร. = ยกเว้นตั้งแต่สัปดาห์นั้น
+ * คอลัมน์ E–Q คือสัปดาห์ (คอลัมน์ "-" สองช่องไม่ได้เก็บ จึงข้าม) */
+function importLegacyDues() {
+  const SRC = '19kz1C6uAAPHfLh2NX5Poc3joJ2NMTfYdoNf0HzqLraU';
+  const TITLE = 'เงินสภารายสัปดาห์ ปีการศึกษา 2569';
+  const WEEKS = ['2026-08-03', '2026-08-10', '2026-08-17', '2026-08-24', '2026-08-31', '2026-09-07', null, null,
+    '2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-12-01'];
+  const AMOUNT = 5, WHO = 'นำเข้าจากชีตเดิม';
+  const duesS = duesSheet_(SHEET_DUES, DUES_HEADERS);
+  const payS = duesSheet_(SHEET_DUES_PAY, DUES_PAY_HEADERS);
+  if (readRows_(SHEET_DUES, DUES_HEADERS).some(d => str_(d.title) === TITLE && str_(d.status) !== 'deleted')) throw new Error('นำเข้าไปแล้ว');
+  const norm = (s) => String(s || '').replace(/\s/g, '').replace(/เเ/g, 'แ').replace(/[ิ์]/g, '');
+  const members = readRows_(SHEET_MEMBERS, MEMBER_HEADERS).filter(m => str_(m.active) !== 'false');
+  const byName = {};
+  members.forEach(m => (byName[norm(m.name)] = m));
+  const src = SpreadsheetApp.openById(SRC).getSheetByName('เก็บเงินสภา');
+  const n = 80, range = src.getRange(5, 1, n, 17);
+  const text = range.getDisplayValues(), bg = range.getBackgrounds();
+  const weeks = WEEKS.filter(Boolean);
+  const now = new Date().toISOString();
+  const due = { id: Utilities.getUuid(), title: TITLE, date: weeks[0], amount: AMOUNT,
+    detail: 'เก็บทุกสัปดาห์ คนละ 5 บาท · ประวัติ ส.ค.–ธ.ค. 2569 นำเข้าจากชีต “เช็คเก็บเงิน”',
+    memberIds: members.map(m => str_(m.id)).join(','), status: 'open', createdByName: WHO, createdAt: now, updatedAt: now,
+    mode: 'weekly', weeks: weeks.join(',') };
+  const rows = [], seen = {}, missing = [];
+  let paidCells = 0, exemptCells = 0;
+  for (let r = 0; r < n; r++) {
+    const m = byName[norm(text[r][1])];
+    if (!m) { if (text[r][1]) missing.push(text[r][1]); continue; }
+    seen[str_(m.id)] = true;
+    let gone = '';
+    WEEKS.forEach((w, k) => {
+      const c = 4 + k, t = String(text[r][c]).trim(), col = String(bg[r][c]).toLowerCase();
+      if (t && /ออก|ย้าย/.test(t)) gone = t;
+      if (!w) return;
+      if (gone) {
+        exemptCells++;
+        rows.push(duesRow_(due, m, m.id, { date: w, amount: 0, note: gone, status: 'exempt', period: w, recordedByName: WHO, recordedAt: now }));
+      } else if (col && col !== '#ffffff' && col !== '#ff0000') {
+        paidCells++;
+        rows.push(duesRow_(due, m, m.id, { date: w, amount: AMOUNT, note: 'นำเข้าจากชีตเดิม', status: 'active', period: w, recordedByName: WHO, recordedAt: now }));
+      }
+    });
+  }
+  // สมาชิกบนเว็บที่ไม่มีในชีตเดิม: ยกเว้นสัปดาห์ที่ผ่านมา (เหรัญญิกแก้ได้ในตาราง)
+  const extra = members.filter(m => !seen[str_(m.id)]);
+  extra.forEach(m => weeks.forEach(w => {
+    exemptCells++;
+    rows.push(duesRow_(due, m, m.id, { date: w, amount: 0, note: 'ไม่มีในชีตเดิม', status: 'exempt', period: w, recordedByName: WHO, recordedAt: now }));
+  }));
+  duesS.appendRow(DUES_HEADERS.map(h => due[h]));
+  if (rows.length) {
+    const start = payS.getLastRow() + 1;
+    payS.getRange(start, 1, rows.length, DUES_PAY_HEADERS.length).setValues(rows);
+    payS.getRange(start, DUES_PAY_HEADERS.indexOf('amount') + 1, rows.length, 1).setNumberFormat('#,##0.00');
+  }
+  const msg = `นำเข้าแล้ว: จ่าย ${paidCells} ช่อง (${paidCells * AMOUNT} บาท), ยกเว้น ${exemptCells} ช่อง, ไม่พบชื่อบนเว็บ: ${missing.join(', ') || '-'}, มีบนเว็บแต่ไม่มีในชีต: ${extra.map(m => m.name).join(', ') || '-'}`;
+  Logger.log(msg);
+  return msg;
+}
