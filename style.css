@@ -190,7 +190,7 @@ img { max-width: 100%; display: block; }
 .dot-in { background: var(--green-600); }
 .dot-out { background: var(--red); }
 .chart { width: 100%; overflow-x: auto; }
-.chart svg { display: block; min-width: 520px; width: 100%; height: 220px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
 .chart .axis { font: 12px 'Sarabun'; fill: var(--muted); }
 .chart .grid { stroke: var(--line); }
 .chart .empty-chart { fill: var(--muted); font: 14px 'Sarabun'; }
@@ -1346,3 +1346,28 @@ i.wk { width: 18px; height: 16px; cursor: default; margin-right: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .nav-panel, .msheet-card, .msheet-bg, .chev { transition: none; } }
 @media print { .tabbar, .msheet { display: none !important; } body { padding-bottom: 0; } }
+
+/* กราฟเส้นรายรับ–รายจ่าย */
+.chart { overflow: visible; }
+.chart .grid.base { stroke: #c9d3cd; }
+.chart .ln-in, .chart .ln-out { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ln-in { stroke: var(--green-600); }
+.chart .ln-out { stroke: var(--red); stroke-dasharray: 7 5; }
+.chart .pt-in { fill: var(--green-600); stroke: #fff; stroke-width: 2; }
+.chart .pt-out { fill: var(--red); stroke: #fff; stroke-width: 2; }
+.chart .pt-in.on { transform-box: fill-box; transform-origin: center; transform: scale(1.6); }
+.chart .pt-out.on { transform-box: fill-box; transform-origin: center; transform: scale(1.5); }
+.chart .guide { stroke: #9aa8a0; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+.chart .guide.on { opacity: 1; }
+.chart .end-lbl { font: 500 12px 'Prompt'; fill: var(--ink); }
+.chart .hit { fill: transparent; }
+.chart p.empty-chart { text-align: center; color: var(--muted); padding: 60px 0; margin: 0; }
+.chart-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin-top: 10px; padding: 12px 14px; background: var(--bg); border-radius: 12px; font-size: 15px; }
+.chart-info b { font-family: 'Prompt'; font-weight: 600; color: var(--green-900); flex: 1 1 100%; }
+.chart-info span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.chart-info strong { font: 600 17px 'Prompt'; }
+.legend { flex-wrap: wrap; align-items: center; }
+.legend .hint { font-size: 13px; }
+.sw { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid var(--green-600); vertical-align: middle; position: relative; }
+.sw-out { border-top: 2.5px dashed var(--red); }
+@media (max-width: 600px) { .chart-info { gap: 4px 14px; } .chart-info strong { font-size: 16px; } .legend .hint { flex-basis: 100%; } }

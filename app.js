@@ -445,31 +445,84 @@
   $$('[data-new]').forEach(b => b.addEventListener('click', () => showNewTx(b.dataset.new)));
   $('#loginCta').addEventListener('click', showLogin);
 
-  /* ================= chart ================= */
+  /* ================= chart: กราฟเส้นรายรับ–รายจ่ายรายเดือน ================= */
+  // รายรับ = เส้นทึบ จุดกลม สีเขียว, รายจ่าย = เส้นประ จุดสี่เหลี่ยม สีแดง (แยกได้แม้ไม่เห็นสี)
+  const chartSt = { pinned: null };
   function renderChart() {
+    const box = $('#chart');
     const by = {};
     active().forEach(t => { const m = t.date.slice(0, 7); (by[m] = by[m] || { in: 0, out: 0 })[t.type] += t.amount; });
-    const months = Object.keys(by).sort().slice(-12);
-    const W = 760, H = 220, L = 56, B = 28, T = 12;
-    if (!months.length) { $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text class="empty-chart" x="${W / 2}" y="${H / 2}" text-anchor="middle">ยังไม่มีข้อมูล</text></svg>`; return; }
-    const max = Math.max(...months.flatMap(m => [by[m].in, by[m].out])) || 1;
-    const step = Math.pow(10, Math.floor(Math.log10(max)));
-    const top = Math.ceil(max / step) * step;
-    const y = (v) => T + (H - B - T) * (1 - v / top);
-    const slot = (W - L) / months.length, bw = Math.min(26, slot / 3);
-    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟรายรับรายจ่ายรายเดือน">`;
-    for (let i = 0; i <= 4; i++) {
-      const v = top * i / 4;
-      s += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v >= 1000 ? (v / 1000).toLocaleString('th-TH') + 'k' : v}</text>`;
+    const keys = Object.keys(by).sort();
+    if (!keys.length) { box.innerHTML = '<p class="empty-chart">ยังไม่มีข้อมูล</p>'; return; }
+    // เติมเดือนที่ไม่มีรายการให้เป็น 0 เพื่อให้เส้นต่อเนื่อง (แสดง 12 เดือนล่าสุด)
+    const months = [];
+    for (let [y, m] = keys[0].split('-').map(Number); ; m++) {
+      if (m > 12) { m = 1; y++; }
+      const k = `${y}-${String(m).padStart(2, '0')}`;
+      months.push(k);
+      if (k >= keys[keys.length - 1]) break;
     }
-    months.forEach((m, i) => {
-      const cx = L + slot * i + slot / 2;
-      s += `<rect x="${cx - bw - 2}" y="${y(by[m].in)}" width="${bw}" height="${H - B - y(by[m].in)}" rx="4" fill="var(--green-600)"><title>รายรับ ${thMonthLong(m)}: ${baht(by[m].in)}</title></rect>`;
-      s += `<rect x="${cx + 2}" y="${y(by[m].out)}" width="${bw}" height="${H - B - y(by[m].out)}" rx="4" fill="var(--red)"><title>รายจ่าย ${thMonthLong(m)}: ${baht(by[m].out)}</title></rect>`;
-      s += `<text class="axis" x="${cx}" y="${H - 8}" text-anchor="middle">${thMonth(m)}</text>`;
+    const ms = months.slice(-12).map(k => ({ k, in: (by[k] || {}).in || 0, out: (by[k] || {}).out || 0 }));
+    if (!chartSt.pinned || !ms.some(x => x.k === chartSt.pinned)) chartSt.pinned = ms[ms.length - 1].k;
+
+    const W = Math.max(300, box.clientWidth || 700), narrow = W < 560;
+    const H = narrow ? 230 : 260, L = narrow ? 44 : 56, R = narrow ? 58 : 76, T = 16, B = 30;
+    const max = Math.max(...ms.flatMap(x => [x.in, x.out])) || 1;
+    // ช่องแกนตั้งเป็นเลขกลม ๆ (1, 2, 2.5, 5 × 10ⁿ) ประมาณ 4 ช่อง
+    const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(v => v >= raw);
+    const ticks = Math.ceil(max * 1.05 / step), top = ticks * step;
+    const n = ms.length, gap = n > 1 ? (W - L - R) / (n - 1) : 0;
+    const X = (i) => n > 1 ? L + gap * i : (L + W - R) / 2;
+    const Y = (v) => T + (H - B - T) * (1 - v / top);
+    const short = (v) => v >= 10000 ? (v / 1000).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + 'k' : v.toLocaleString('th-TH');
+    const path = (key) => ms.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(x[key]).toFixed(1)}`).join('');
+    const every = Math.ceil(n / (narrow ? 6 : 12)); // ป้ายเดือนไม่ให้ชนกันบนจอแคบ
+
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="กราฟเส้นรายรับรายจ่ายรายเดือน ${n} เดือน">`;
+    s += `<defs><linearGradient id="gIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--green-600)" stop-opacity=".16"/><stop offset="1" stop-color="var(--green-600)" stop-opacity="0"/></linearGradient></defs>`;
+    for (let k = 0; k <= ticks; k++) {
+      const v = step * k;
+      s += `<line class="grid${k ? '' : ' base'}" x1="${L}" x2="${W - R + 10}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+    }
+    ms.forEach((x, i) => { if ((n - 1 - i) % every === 0) s += `<text class="axis" x="${X(i)}" y="${H - 9}" text-anchor="middle">${thMonth(x.k)}</text>`; });
+    s += `<line class="guide" id="chGuide" y1="${T}" y2="${H - B}"/>`;
+    if (n > 1) s += `<path d="${path('in')}L${X(n - 1)},${H - B}L${X(0)},${H - B}Z" fill="url(#gIn)"/>`;
+    s += `<path class="ln-in" d="${path('in')}"/><path class="ln-out" d="${path('out')}"/>`;
+    ms.forEach((x, i) => {
+      s += `<circle class="pt-in" data-i="${i}" cx="${X(i)}" cy="${Y(x.in)}" r="4"/>`;
+      s += `<rect class="pt-out" data-i="${i}" x="${X(i) - 4}" y="${Y(x.out) - 4}" width="8" height="8" rx="1.5"/>`;
     });
-    $('#chart').innerHTML = s + '</svg>';
+    // ป้ายชื่อเส้นที่ปลายขวา (ขยับไม่ให้ทับกัน)
+    const last = ms[n - 1];
+    let yi = Y(last.in) + 4, yo = Y(last.out) + 4;
+    if (Math.abs(yi - yo) < 16) { const mid = (yi + yo) / 2; if (last.in >= last.out) { yi = mid - 8; yo = mid + 8; } else { yi = mid + 8; yo = mid - 8; } }
+    s += `<text class="end-lbl" x="${X(n - 1) + 9}" y="${yi}">รายรับ</text><text class="end-lbl" x="${X(n - 1) + 9}" y="${yo}">รายจ่าย</text>`;
+    s += `<rect class="hit" x="0" y="0" width="${W}" height="${H}"/>`;
+    box.innerHTML = s + '</svg><div class="chart-info" id="chInfo" aria-live="polite"></div>';
+
+    const svg = box.querySelector('svg');
+    const show = (k) => {
+      const i = ms.findIndex(x => x.k === k), x = ms[i], net = x.in - x.out;
+      const g = $('#chGuide'); g.setAttribute('x1', X(i)); g.setAttribute('x2', X(i)); g.classList.add('on');
+      $$('#chart .pt-in, #chart .pt-out').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+      $('#chInfo').innerHTML = `<b>${thMonthLong(x.k)}</b>
+        <span><i class="sw sw-in"></i>รายรับ <strong class="c-in">${baht(x.in)}</strong></span>
+        <span><i class="sw sw-out"></i>รายจ่าย <strong class="c-out">${baht(x.out)}</strong></span>
+        <span>คงเหลือเดือนนี้ <strong class="${net < 0 ? 'c-out' : 'c-in'}">${net < 0 ? '−' : '+'}${baht(Math.abs(net))}</strong></span>`;
+    };
+    const at = (e) => {
+      const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (W / r.width);
+      return ms[Math.max(0, Math.min(n - 1, n > 1 ? Math.round((px - L) / gap) : 0))].k;
+    };
+    svg.addEventListener('pointermove', (e) => show(at(e)));
+    svg.addEventListener('pointerleave', () => show(chartSt.pinned));
+    svg.addEventListener('click', (e) => { chartSt.pinned = at(e); show(chartSt.pinned); });
+    show(chartSt.pinned);
   }
+  // วาดใหม่เมื่อความกว้างเปลี่ยน (หมุนจอ / ย่อหน้าต่าง) ให้ตัวหนังสือคมและขนาดเท่าเดิม
+  let chartW = 0;
+  new ResizeObserver(() => { const w = $('#chart').clientWidth; if (w && Math.abs(w - chartW) > 8) { chartW = w; if (state.tx.length) renderChart(); } }).observe($('#chart'));
 
   /* ================= export ================= */
   $('#btnCsv').addEventListener('click', () => {
