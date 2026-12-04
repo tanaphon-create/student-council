@@ -497,6 +497,9 @@
     const last = ms[n - 1];
     let yi = Y(last.in) + 4, yo = Y(last.out) + 4;
     if (Math.abs(yi - yo) < 16) { const mid = (yi + yo) / 2; if (last.in >= last.out) { yi = mid - 8; yo = mid + 8; } else { yi = mid + 8; yo = mid - 8; } }
+    // ไม่ให้ป้ายต่ำลงไปชนป้ายเดือนด้านล่าง
+    const floor = H - B - 2, lo = Math.max(yi, yo);
+    if (lo > floor) { yi -= lo - floor; yo -= lo - floor; }
     s += `<text class="end-lbl" x="${X(n - 1) + 9}" y="${yi}">รายรับ</text><text class="end-lbl" x="${X(n - 1) + 9}" y="${yo}">รายจ่าย</text>`;
     s += `<rect class="hit" x="0" y="0" width="${W}" height="${H}"/>`;
     box.innerHTML = s + '</svg><div class="chart-info" id="chInfo" aria-live="polite"></div>';
