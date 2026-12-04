@@ -2,14 +2,15 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3d24">
   <title>สภานักเรียน โรงเรียนวังจันทร์วิทยา</title>
   <meta name="description" content="เว็บไซต์คณะกรรมการสภานักเรียน โรงเรียนวังจันทร์วิทยา — บัญชีสภาโปร่งใส ตรวจสอบได้ทุกคน">
   <link rel="icon" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
   <!-- INTRO: แสดงครั้งแรกที่เปิดเว็บ และเมื่อกดหน้าแรก -->
@@ -65,21 +66,7 @@
         <img src="assets/logo.png?v=2" alt="ตราคณะกรรมการสภานักเรียน โรงเรียนวังจันทร์วิทยา" width="48" height="48">
         <span><b>สภานักเรียน</b><small>โรงเรียนวังจันทร์วิทยา</small></span>
       </a>
-      <nav class="nav" id="nav">
-        <a href="#home" data-route="home">หน้าแรก</a>
-        <a href="#calendar" data-route="calendar">ปฏิทินงาน</a>
-        <a href="#finance" data-route="finance">บัญชีสภา</a>
-        <a href="#duty" data-route="duty">เช็คชื่อปฏิบัติงาน</a>
-        <a href="#dues" data-route="dues">เก็บเงินสมาชิก</a>
-        <a href="#vote" data-route="vote">โหวต</a>
-        <a href="#feedback" data-route="feedback">ความคิดเห็น</a>
-        <a href="#committee" data-route="committee">ทำเนียบ</a>
-        <a href="#krathong" data-route="krathong">ลอยกระทง</a>
-        <a href="#news" data-route="news">ประกาศ</a>
-        <a href="#gallery" data-route="gallery">คลังภาพ</a>
-        <a href="#certs" data-route="certs">เกียรติบัตร</a>
-        <a href="#members" data-route="members" class="admin-only" hidden>ผู้ใช้และสิทธิ์</a>
-      </nav>
+      <nav class="nav" id="nav" aria-label="เมนูหลัก"></nav>
       <div class="auth" id="authBox"></div>
     </div>
   </header>
@@ -403,6 +390,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js?v=2"></script>
+  <script src="menu.js?v=5"></script>
   <script src="app.js?v=15"></script>
   <script src="duty.js?v=7"></script>
   <script src="dues.js?v=3"></script>
